@@ -130,8 +130,8 @@ func parseLinks(data []byte) ([]link, error) {
 		if l.Label == "" {
 			return nil, fmt.Errorf("links.json: link %d has no label", i+1)
 		}
-		// "//host" is protocol-relative, i.e. another site, so it doesn't count as a site path.
-		sitePath := strings.HasPrefix(l.URL, "/") && !strings.HasPrefix(l.URL, "//")
+		// "//host" and "/\host" both point at another site, so they don't count as site paths.
+		sitePath := strings.HasPrefix(l.URL, "/") && !strings.HasPrefix(l.URL, "//") && !strings.HasPrefix(l.URL, `/\`)
 		if !sitePath && !l.External() {
 			return nil, fmt.Errorf("links.json: link %q url must start with / or https://", l.Label)
 		}

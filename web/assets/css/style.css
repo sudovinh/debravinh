@@ -36,6 +36,7 @@ body {
   color: var(--cream);
   background: radial-gradient(120% 80% at 50% 0%, var(--bg) 40%, var(--bg-deep) 100%) fixed;
   -webkit-font-smoothing: antialiased;
+  isolation: isolate;
 }
 
 /* The low sun: a warm glow rising behind the photo. */

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -133,20 +134,34 @@ func TestHeadRequests(t *testing.T) {
 }
 
 func TestHomeRendersLinksFile(t *testing.T) {
+	data, err := webFS.ReadFile("web/links.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	links, err := parseLinks(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	e := newServer()
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	rec := httptest.NewRecorder()
 	e.ServeHTTP(rec, req)
-
 	body := rec.Body.String()
-	for _, want := range []string{`href="/aboutus"`, `href="https://www.instagram.com/debraaaaax/"`, "Our story"} {
-		if !strings.Contains(body, want) {
-			t.Errorf("home page missing %q", want)
+
+	for _, l := range links {
+		href := `href="` + html.EscapeString(l.URL) + `"`
+		// External links open in a new tab; site paths stay in this one.
+		want := href + ">"
+		if strings.HasPrefix(l.URL, "https://") {
+			want = href + ` target="_blank" rel="noopener noreferrer">`
 		}
-	}
-	// Internal links open in the same tab; external ones in a new tab.
-	if strings.Contains(body, `href="/aboutus" target="_blank"`) {
-		t.Error("internal link should not open a new tab")
+		if !strings.Contains(body, want) {
+			t.Errorf("home page missing %s", want)
+		}
+		if !strings.Contains(body, html.EscapeString(l.Label)) {
+			t.Errorf("home page missing label %q", l.Label)
+		}
 	}
 }
 
@@ -163,6 +178,7 @@ func TestParseLinks(t *testing.T) {
 		{name: "missing url", json: `[{"label":"A"}]`, wantErr: true},
 		{name: "plain http rejected", json: `[{"label":"A","url":"http://example.com"}]`, wantErr: true},
 		{name: "protocol-relative url rejected", json: `[{"label":"A","url":"//evil.com"}]`, wantErr: true},
+		{name: "backslash host rejected", json: `[{"label":"A","url":"/\\evil.com"}]`, wantErr: true},
 		{name: "javascript url rejected", json: `[{"label":"A","url":"javascript:alert(1)"}]`, wantErr: true},
 		{name: "unknown field rejected", json: `[{"label":"A","url":"/x","lable":"typo"}]`, wantErr: true},
 	}
