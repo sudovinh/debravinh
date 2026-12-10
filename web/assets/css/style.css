@@ -281,12 +281,6 @@ footer {
   line-height: 1;
 }
 
-.intro {
-  margin: 1.25rem 0 0;
-  font-size: 1.1rem;
-  line-height: 1.65;
-  color: var(--cream-soft);
-}
 
 .chapters {
   list-style: none;
