@@ -1,9 +1,13 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"embed"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"html/template"
 	"log"
 	"net/http"
 	"os"
@@ -16,7 +20,7 @@ import (
 	"github.com/labstack/echo/v4/middleware"
 )
 
-//go:embed web/views web/assets web/robots.txt
+//go:embed web/views web/assets web/robots.txt web/links.json
 var webFS embed.FS
 
 var redirectMap = map[string]string{
@@ -68,7 +72,7 @@ func newServer() *echo.Echo {
 		}
 	})
 
-	indexHTML := mustReadPage("web/views/index.html")
+	indexHTML := mustRenderHome()
 	aboutHTML := mustReadPage("web/views/aboutus.html")
 
 	e.GET("/", func(c echo.Context) error {
@@ -99,6 +103,58 @@ func newServer() *echo.Echo {
 	}
 
 	return e
+}
+
+// link is one card on the landing page. Edit web/links.json to add or reorder them.
+type link struct {
+	Label string `json:"label"`
+	Note  string `json:"note"`
+	URL   string `json:"url"`
+}
+
+// External links open in a new tab; site paths like /aboutus stay in this one.
+func (l link) External() bool { return strings.HasPrefix(l.URL, "https://") }
+
+// parseLinks validates links.json strictly so a typo fails CI instead of shipping a broken page.
+func parseLinks(data []byte) ([]link, error) {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	var links []link
+	if err := dec.Decode(&links); err != nil {
+		return nil, fmt.Errorf("links.json: %w", err)
+	}
+	if len(links) == 0 {
+		return nil, errors.New("links.json: no links")
+	}
+	for i, l := range links {
+		if l.Label == "" {
+			return nil, fmt.Errorf("links.json: link %d has no label", i+1)
+		}
+		// "//host" is protocol-relative, i.e. another site, so it doesn't count as a site path.
+		sitePath := strings.HasPrefix(l.URL, "/") && !strings.HasPrefix(l.URL, "//")
+		if !sitePath && !l.External() {
+			return nil, fmt.Errorf("links.json: link %q url must start with / or https://", l.Label)
+		}
+	}
+	return links, nil
+}
+
+// mustRenderHome fills the landing page with links.json once at startup.
+func mustRenderHome() []byte {
+	data, err := webFS.ReadFile("web/links.json")
+	if err != nil {
+		log.Fatalf("failed to read links.json: %v", err)
+	}
+	links, err := parseLinks(data)
+	if err != nil {
+		log.Fatal(err)
+	}
+	tmpl := template.Must(template.ParseFS(webFS, "web/views/index.html"))
+	var buf bytes.Buffer
+	if err := tmpl.Execute(&buf, links); err != nil {
+		log.Fatalf("failed to render home page: %v", err)
+	}
+	return buf.Bytes()
 }
 
 // mustReadPage loads an embedded page once at startup so requests never touch the filesystem.

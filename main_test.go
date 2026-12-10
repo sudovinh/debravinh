@@ -131,3 +131,47 @@ func TestHeadRequests(t *testing.T) {
 		}
 	}
 }
+
+func TestHomeRendersLinksFile(t *testing.T) {
+	e := newServer()
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	rec := httptest.NewRecorder()
+	e.ServeHTTP(rec, req)
+
+	body := rec.Body.String()
+	for _, want := range []string{`href="/aboutus"`, `href="https://www.instagram.com/debraaaaax/"`, "Our story"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("home page missing %q", want)
+		}
+	}
+	// Internal links open in the same tab; external ones in a new tab.
+	if strings.Contains(body, `href="/aboutus" target="_blank"`) {
+		t.Error("internal link should not open a new tab")
+	}
+}
+
+func TestParseLinks(t *testing.T) {
+	tests := []struct {
+		name    string
+		json    string
+		wantErr bool
+	}{
+		{name: "valid", json: `[{"label":"A","url":"/aboutus"},{"label":"B","note":"x","url":"https://example.com"}]`},
+		{name: "bad json", json: `[{"label":`, wantErr: true},
+		{name: "empty list", json: `[]`, wantErr: true},
+		{name: "missing label", json: `[{"url":"/aboutus"}]`, wantErr: true},
+		{name: "missing url", json: `[{"label":"A"}]`, wantErr: true},
+		{name: "plain http rejected", json: `[{"label":"A","url":"http://example.com"}]`, wantErr: true},
+		{name: "protocol-relative url rejected", json: `[{"label":"A","url":"//evil.com"}]`, wantErr: true},
+		{name: "javascript url rejected", json: `[{"label":"A","url":"javascript:alert(1)"}]`, wantErr: true},
+		{name: "unknown field rejected", json: `[{"label":"A","url":"/x","lable":"typo"}]`, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := parseLinks([]byte(tt.json))
+			if (err != nil) != tt.wantErr {
+				t.Errorf("parseLinks err = %v, wantErr %v", err, tt.wantErr)
+			}
+		})
+	}
+}
