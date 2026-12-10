@@ -148,13 +148,9 @@ a:focus-visible {
   animation: rise 1s var(--ease-out) 0.25s both;
 }
 
-.tagline {
-  margin: 1rem 0 2.25rem;
-  color: var(--cream-soft);
-  animation: rise 1s var(--ease-out) 0.35s both;
-}
 
 .links {
+  margin-top: 2.5rem;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
