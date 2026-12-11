@@ -1,6 +1,7 @@
 package main
 
 import (
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -129,5 +130,75 @@ func TestHeadRequests(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Errorf("HEAD %s = %d, want %d", path, rec.Code, http.StatusOK)
 		}
+	}
+}
+
+func TestHomeRendersLinksFile(t *testing.T) {
+	data, err := webFS.ReadFile("web/links.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	links, err := parseLinks(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	e := newServer()
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	rec := httptest.NewRecorder()
+	e.ServeHTTP(rec, req)
+	body := rec.Body.String()
+
+	for _, l := range links {
+		href := `href="` + html.EscapeString(l.URL) + `"`
+		// External links open in a new tab; site paths stay in this one.
+		want := href + ">"
+		if strings.HasPrefix(l.URL, "https://") {
+			want = href + ` target="_blank" rel="noopener noreferrer">`
+		}
+		if !strings.Contains(body, want) {
+			t.Errorf("home page missing %s", want)
+		}
+		if !strings.Contains(body, html.EscapeString(l.Label)) {
+			t.Errorf("home page missing label %q", l.Label)
+		}
+
+		// Unknown paths bounce home, so a typo like /abotus would be a dead card.
+		if !l.External() {
+			req := httptest.NewRequest(http.MethodGet, l.URL, nil)
+			rec := httptest.NewRecorder()
+			e.ServeHTTP(rec, req)
+			if rec.Code == http.StatusTemporaryRedirect && rec.Header().Get("Location") == "/" {
+				t.Errorf("link %q points at %s, which isn't a page on this site", l.Label, l.URL)
+			}
+		}
+	}
+}
+
+func TestParseLinks(t *testing.T) {
+	tests := []struct {
+		name    string
+		json    string
+		wantErr bool
+	}{
+		{name: "valid", json: `[{"label":"A","url":"/aboutus"},{"label":"B","note":"x","url":"https://example.com"}]`},
+		{name: "bad json", json: `[{"label":`, wantErr: true},
+		{name: "empty list", json: `[]`, wantErr: true},
+		{name: "missing label", json: `[{"url":"/aboutus"}]`, wantErr: true},
+		{name: "missing url", json: `[{"label":"A"}]`, wantErr: true},
+		{name: "plain http rejected", json: `[{"label":"A","url":"http://example.com"}]`, wantErr: true},
+		{name: "protocol-relative url rejected", json: `[{"label":"A","url":"//evil.com"}]`, wantErr: true},
+		{name: "backslash host rejected", json: `[{"label":"A","url":"/\\evil.com"}]`, wantErr: true},
+		{name: "javascript url rejected", json: `[{"label":"A","url":"javascript:alert(1)"}]`, wantErr: true},
+		{name: "unknown field rejected", json: `[{"label":"A","url":"/x","lable":"typo"}]`, wantErr: true},
+		{name: "link after closing bracket rejected", json: `[{"label":"A","url":"/x"}]{"label":"B","url":"/y"}`, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := parseLinks([]byte(tt.json))
+			if (err != nil) != tt.wantErr {
+				t.Errorf("parseLinks err = %v, wantErr %v", err, tt.wantErr)
+			}
+		})
 	}
 }

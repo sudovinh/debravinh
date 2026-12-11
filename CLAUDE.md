@@ -8,7 +8,7 @@ debravinh.com — a linktree-style personal site for Debra & Vinh. Go + Echo v4 
 
 - `main.go` — the whole server. `newServer()` registers all middleware and routes; `main()` only does config + start/graceful shutdown. Pages and assets are compiled in via `go:embed` (no filesystem reads at runtime).
 - Routes: `/` (landing), `/aboutus`, `/assets/*` (static), `/robots.txt`, anything else 307-redirects to `/`.
-- `web/views/*.html` — plain HTML, no templating. `web/assets/css/style.css` — single shared stylesheet for both pages. No JS frameworks, icons are inline SVG.
+- `web/views/*.html` — plain HTML. `index.html` is an `html/template` rendered once at startup from `web/links.json` (the landing cards); `aboutus.html` is static. `web/assets/css/style.css` — single shared stylesheet for both pages. No JS frameworks, icons are inline SVG.
 - Tests in `main_test.go` cover every route plus the security headers. Write tests first when changing routes/behavior.
 
 ## Commands
@@ -30,6 +30,8 @@ Tooling comes from Flox (`flox activate`, manifest committed in `.flox/`).
 
 ## Gotchas
 
+- **Add a landing link:** append `{"label", "note"?, "url"}` to `web/links.json`. URLs must be a site path (`/levi`) or `https://`; anything else fails startup and tests.
+- **Changed `style.css`?** Bump the `?v=N` on its `<link>` in both pages — assets are cached for a day.
 - **Port must stay 8080** — the DO app spec, Dockerfile EXPOSE, and the server default all assume it.
 - Preview apps cost money while their PR is open; `delete-preview.yaml` cleans up on close.
 - HSTS is only sent on HTTPS requests (`X-Forwarded-Proto: https` behind DO's proxy) — that's correct behavior, don't "fix" it.

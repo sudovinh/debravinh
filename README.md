@@ -26,6 +26,16 @@ make docker-build # build the production image locally
 make docker-run   # run it on :8080
 ```
 
+## Adding a link
+
+Landing page cards live in [`web/links.json`](web/links.json). Add an entry and redeploy:
+
+```json
+{ "label": "Wedding photos", "note": "Tenerife, 2024", "url": "https://example.com/album" }
+```
+
+`note` is optional. `url` is a site path (same tab) or `https://` (new tab). A bad entry fails `make check`.
+
 ## CI/CD
 
 ```
