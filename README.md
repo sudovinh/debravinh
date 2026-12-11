@@ -31,7 +31,7 @@ make docker-run   # run it on :8080
 Landing page cards live in [`web/links.json`](web/links.json). Add an entry and redeploy:
 
 ```json
-{ "label": "Gift for Levi", "note": "His 529 fund", "url": "/levi" }
+{ "label": "Wedding photos", "note": "Tenerife, 2024", "url": "https://example.com/album" }
 ```
 
 `note` is optional. `url` is a site path (same tab) or `https://` (new tab). A bad entry fails `make check`.

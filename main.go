@@ -123,6 +123,10 @@ func parseLinks(data []byte) ([]link, error) {
 	if err := dec.Decode(&links); err != nil {
 		return nil, fmt.Errorf("links.json: %w", err)
 	}
+	// A link pasted after the closing ] would otherwise be dropped silently.
+	if dec.More() {
+		return nil, errors.New("links.json: unexpected data after the list")
+	}
 	if len(links) == 0 {
 		return nil, errors.New("links.json: no links")
 	}

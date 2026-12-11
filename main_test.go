@@ -162,6 +162,16 @@ func TestHomeRendersLinksFile(t *testing.T) {
 		if !strings.Contains(body, html.EscapeString(l.Label)) {
 			t.Errorf("home page missing label %q", l.Label)
 		}
+
+		// Unknown paths bounce home, so a typo like /abotus would be a dead card.
+		if !l.External() {
+			req := httptest.NewRequest(http.MethodGet, l.URL, nil)
+			rec := httptest.NewRecorder()
+			e.ServeHTTP(rec, req)
+			if rec.Code == http.StatusTemporaryRedirect && rec.Header().Get("Location") == "/" {
+				t.Errorf("link %q points at %s, which isn't a page on this site", l.Label, l.URL)
+			}
+		}
 	}
 }
 
@@ -181,6 +191,7 @@ func TestParseLinks(t *testing.T) {
 		{name: "backslash host rejected", json: `[{"label":"A","url":"/\\evil.com"}]`, wantErr: true},
 		{name: "javascript url rejected", json: `[{"label":"A","url":"javascript:alert(1)"}]`, wantErr: true},
 		{name: "unknown field rejected", json: `[{"label":"A","url":"/x","lable":"typo"}]`, wantErr: true},
+		{name: "link after closing bracket rejected", json: `[{"label":"A","url":"/x"}]{"label":"B","url":"/y"}`, wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
